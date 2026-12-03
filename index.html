@@ -102,6 +102,25 @@ body{background:radial-gradient(850px 500px at 90% -10%,color-mix(in srgb,var(--
 .themebtn[aria-pressed="true"]{border:2px solid var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .track .cover{background:linear-gradient(135deg,var(--accent),var(--accent2))}
 
+
+/* AI chat and open music catalogs */
+.nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media(max-width:520px){.nav{grid-template-columns:repeat(7,minmax(0,1fr));gap:0}.nav button{font-size:9px;padding:7px 0}.nav button b{font-size:17px}}
+.chat-shell{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:52vh;overflow:auto;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.chat-bubble{max-width:88%;padding:11px 13px;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px}
+.chat-bubble.user{align-self:flex-end;background:color-mix(in srgb,var(--accent) 25%,var(--panel2));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.chat-bubble.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.chat-role{font-size:10px;color:var(--muted);margin-bottom:4px}
+.chat-compose{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.chat-compose textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:130px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit}
+.chat-suggestions{display:flex;gap:7px;overflow:auto;padding:4px 0 8px}
+.chat-suggestions button{white-space:nowrap;font-size:12px}
+.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.catalog-tile{display:block;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.catalog-tile b{display:block;margin-bottom:4px}.catalog-tile span{display:block;font-size:11px;color:var(--muted);line-height:1.4}
+.catalog-status{font-size:11px;color:var(--muted);margin-top:7px}
+@media(max-width:380px){.catalog-grid{grid-template-columns:1fr}.chat-bubble{max-width:94%}}
+
 </style>
 </head>
 <body>
@@ -200,6 +219,44 @@ body{background:radial-gradient(850px 500px at 90% -10%,color-mix(in srgb,var(--
     </div>
   </div>
 </section>
+
+<section class="page" id="page-ai">
+  <h1>ИИ-музыкальный помощник</h1>
+  <p class="muted small">Попроси подобрать музыку, объяснить жанр, собрать настроение или придумать плейлист.</p>
+  <div class="notice">Для работы чата нужно один раз подключить OpenAI API через Supabase Edge Function. Ключ хранится только на сервере и не попадает в приложение.</div>
+  <div class="chat-suggestions">
+    <button class="secondary" onclick="askAISuggestion('Подбери русские песни для долгой поездки')">🚗 Для поездки</button>
+    <button class="secondary" onclick="askAISuggestion('Собери спокойный вечерний плейлист')">🌙 Спокойный вечер</button>
+    <button class="secondary" onclick="askAISuggestion('Посоветуй энергичную музыку для тренировки')">⚡ Для тренировки</button>
+  </div>
+  <div id="aiChatMessages" class="chat-shell"><div class="chat-bubble assistant"><div class="chat-role">FREEMUSIC AI</div>Привет! Я помогу найти музыку под настроение. Что будем слушать?</div></div>
+  <div class="chat-compose"><textarea id="aiChatInput" rows="2" placeholder="Напиши сообщение…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAIChat()}"></textarea><button class="primary" id="aiSendButton" onclick="sendAIChat()">Отправить</button></div>
+  <button class="link" onclick="clearAIChatView()">Очистить окно чата</button>
+</section>
+<section class="page" id="page-catalogs">
+  <h1>Музыкальные базы</h1>
+  <p class="muted small">Открытые каталоги и лицензированные библиотеки. Воспроизведение доступно только там, где API и лицензия разрешают его.</p>
+  <h2>Поиск в подключаемых API</h2>
+  <div class="searchbar"><input id="catalogSearchInput" placeholder="Например: русский рок, piano, ambient" onkeydown="if(event.key==='Enter')searchOpenCatalogs()"><button class="primary" onclick="searchOpenCatalogs()">Искать</button></div>
+  <div class="notice" id="catalogApiStatus">Jamendo и Freesound подключаются через серверные ключи Supabase. Добавь их по инструкции в README.</div>
+  <div id="catalogSearchResults" class="grid"></div>
+  <h2>Базы и библиотеки</h2>
+  <div class="catalog-grid">
+    <a class="catalog-tile" href="https://www.jamendo.com/" target="_blank" rel="noopener"><b>Jamendo Music</b><span>Независимая музыка, API поиска и прослушивания. У каждой записи проверяй лицензию.</span><div class="catalog-status">API: подключается ключом</div></a>
+    <a class="catalog-tile" href="https://freesound.org/" target="_blank" rel="noopener"><b>Freesound</b><span>Звуковые эффекты, сэмплы и записи. API бесплатен только для некоммерческого использования без отдельного соглашения.</span><div class="catalog-status">API: подключается ключом</div></a>
+    <a class="catalog-tile" href="https://soundcloud.com/" target="_blank" rel="noopener"><b>SoundCloud</b><span>Независимые авторы и встраиваемый плеер. Нужны разрешённый API-доступ или embed и атрибуция.</span><div class="catalog-status">Официальный embed / API</div></a>
+    <a class="catalog-tile" href="https://freemusicarchive.org/" target="_blank" rel="noopener"><b>Free Music Archive</b><span>Музыка с разными лицензиями. Публичный API закрыт; нельзя напрямую хотлинковать аудио.</span><div class="catalog-status">Каталог / ручная проверка лицензии</div></a>
+    <a class="catalog-tile" href="https://mixkit.co/free-stock-music/" target="_blank" rel="noopener"><b>Mixkit</b><span>Бесплатная стоковая музыка для разрешённых типов проектов; не для перепродажи музыкального каталога.</span><div class="catalog-status">Сайт / лицензия Mixkit</div></a>
+    <a class="catalog-tile" href="https://freepd.com/" target="_blank" rel="noopener"><b>FreePD</b><span>Музыка, заявленная как public domain. Проверяй условия конкретного файла и происхождение.</span><div class="catalog-status">Сайт / загрузка</div></a>
+    <a class="catalog-tile" href="https://musopen.org/" target="_blank" rel="noopener"><b>Musopen</b><span>Классическая музыка и ноты. Права на композицию и конкретную запись могут отличаться.</span><div class="catalog-status">Сайт / лицензия записи</div></a>
+    <a class="catalog-tile" href="https://icons8.com/music" target="_blank" rel="noopener"><b>Fugue / Icons8</b><span>Музыкальная библиотека и API Icons8. Для интеграции в продукт нужно согласовать план и права.</span><div class="catalog-status">API / условия Icons8</div></a>
+    <a class="catalog-tile" href="https://mubert.com/" target="_blank" rel="noopener"><b>Mubert</b><span>ИИ-генерация фоновой музыки. Интеграция в приложение — по условиям API/партнёрства.</span><div class="catalog-status">Запросить доступ</div></a>
+    <a class="catalog-tile" href="https://zvukogram.com/" target="_blank" rel="noopener"><b>Zvukogram</b><span>Русскоязычная библиотека звуков и фоновой музыки. Проверьте право на встраивание в платформу.</span><div class="catalog-status">Сайт / уточнить API и лицензию</div></a>
+    <a class="catalog-tile" href="https://recmuse.ru/" target="_blank" rel="noopener"><b>Recmuse</b><span>Лицензионная музыка. Интеграция и публичный API требуют подтверждения у правообладателя.</span><div class="catalog-status">Сайт / запросить условия</div></a>
+  </div>
+  <div class="notice">Важно: наличие бесплатного прослушивания или скачивания не означает право транслировать каталог внутри FreeMusic. Не загружай и не копируй защищённые треки без разрешения.</div>
+</section>
+
 <section class="page" id="page-settings">
   <h1 id="settingsTitle">Настройки</h1>
   <h2 id="accountHeading">Аккаунт</h2>
@@ -221,12 +278,13 @@ body{background:radial-gradient(850px 500px at 90% -10%,color-mix(in srgb,var(--
 </div>
 <div class="player" id="player"><img id="playerCover" alt=""><div class="playerinfo"><b id="playerTitle">—</b><span id="playerArtist">—</span></div><button class="skip" onclick="previousTrack()" aria-label="Previous">|◀</button><button onclick="togglePlay()" id="playerToggle" aria-label="Play or pause">▶</button><button class="skip" onclick="nextTrack()" aria-label="Next">▶|</button><button onclick="favoriteCurrentTrack()" aria-label="Favorite">♡</button><button onclick="stopTrack()" aria-label="Stop">×</button><audio id="audio" preload="auto" playsinline></audio><div class="progress"><i id="progressBar"></i></div></div>
 <nav class="bottom"><div class="nav">
-<button class="active" data-page="search" onclick="showPage('search')"><b>⌕</b><span data-i="navSearch">Поиск</span></button>
-<button data-page="favorites" onclick="showPage('favorites')"><b>♡</b><span data-i="navFavorites">Избранное</span></button>
-<button data-page="radio" onclick="showPage('radio')"><b>◖))</b><span data-i="navRadio">Радио</span></button>
-<button data-page="profile" onclick="showPage('profile')"><b>◉</b><span data-i="navProfile">Профиль</span></button>
-<button data-page="import" onclick="showPage('import')"><b>⇄</b><span data-i="navImport">Перенос</span></button>
-<button data-page="settings" onclick="showPage('settings')"><b>⚙</b><span data-i="navSettings">Настройки</span></button>
+<button class="active" data-page="search" onclick="showPage('search')"><b>⌕</b><span>Поиск</span></button>
+<button data-page="favorites" onclick="showPage('favorites')"><b>♡</b><span>Избр.</span></button>
+<button data-page="radio" onclick="showPage('radio')"><b>◖))</b><span>Радио</span></button>
+<button data-page="ai" onclick="showPage('ai')"><b>✧</b><span>ИИ-чат</span></button>
+<button data-page="catalogs" onclick="showPage('catalogs')"><b>♫</b><span>Базы</span></button>
+<button data-page="profile" onclick="showPage('profile')"><b>◉</b><span>Профиль</span></button>
+<button data-page="import" onclick="showPage('import')"><b>⇄</b><span>Перенос</span></button>
 </div></nav>
 </div>
 <script>
@@ -300,6 +358,59 @@ function localizeAuthError(message=''){
  if(m.includes('network')||m.includes('fetch'))return ru?'Ошибка сети. Проверь подключение к интернету.':'Network error. Check your internet connection.';
  return (ru?'Ошибка входа/регистрации: ':'Sign-in/registration error: ')+message;
 }
+
+let aiConversation=[];
+let aiSending=false;
+function renderAIChat(){
+ const box=document.getElementById('aiChatMessages');if(!box)return;
+ if(!aiConversation.length){box.innerHTML='<div class="chat-bubble assistant"><div class="chat-role">FREEMUSIC AI</div>Привет! Я помогу найти музыку под настроение. Что будем слушать?</div>';return}
+ box.innerHTML=aiConversation.map(m=>`<div class="chat-bubble ${m.role==='user'?'user':'assistant'}"><div class="chat-role">${m.role==='user'?'ВЫ':'FREEMUSIC AI'}</div>${esc(m.content)}</div>`).join('');
+ box.scrollTop=box.scrollHeight;
+}
+async function loadAIChatHistory(){
+ if(!sb||!currentUser)return;
+ const {data,error}=await sb.from('ai_chat_messages').select('role,content').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(40);
+ if(error){console.warn('AI chat history:',error.message);return}
+ aiConversation=(data||[]).reverse().map(x=>({role:x.role,content:x.content}));renderAIChat();
+}
+function clearAIChatView(){aiConversation=[];renderAIChat();}
+function askAISuggestion(text){const input=document.getElementById('aiChatInput');input.value=text;sendAIChat()}
+async function sendAIChat(){
+ if(aiSending)return;
+ if(!sb||!currentUser){toast('Сначала войди в аккаунт');return}
+ const input=document.getElementById('aiChatInput'),message=input.value.trim();if(!message)return;
+ input.value='';aiSending=true;document.getElementById('aiSendButton').disabled=true;
+ aiConversation.push({role:'user',content:message});renderAIChat();
+ const userSave=await sb.from('ai_chat_messages').insert({user_id:currentUser.id,role:'user',content:message});
+ if(userSave.error)console.warn('Не удалось сохранить сообщение:',userSave.error.message);
+ const favorites=(window.allFavorites||[]).slice(0,20).map(t=>`${t.artist||''} — ${t.title||''}`);
+ try{
+  const {data,error}=await sb.functions.invoke('freemusic-ai-chat',{body:{messages:aiConversation.slice(-12),favorites}});
+  if(error)throw error;
+  const reply=String(data?.reply||'Не удалось получить ответ от ИИ.');
+  aiConversation.push({role:'assistant',content:reply});
+  const assistantSave=await sb.from('ai_chat_messages').insert({user_id:currentUser.id,role:'assistant',content:reply});
+  if(assistantSave.error)console.warn('Не удалось сохранить ответ:',assistantSave.error.message);
+ }catch(e){
+  const msg='ИИ пока не подключён или серверная функция не опубликована. Проверь OPENAI_API_KEY и развертывание freemusic-ai-chat в Supabase. Подробности: '+(e?.message||'ошибка соединения');
+  aiConversation.push({role:'assistant',content:msg});
+ }finally{aiSending=false;document.getElementById('aiSendButton').disabled=false;renderAIChat()}
+}
+async function searchOpenCatalogs(){
+ const q=document.getElementById('catalogSearchInput').value.trim();if(!q)return;
+ if(!sb||!currentUser){toast('Сначала войди в аккаунт');return}
+ const box=document.getElementById('catalogSearchResults'),status=document.getElementById('catalogApiStatus');
+ box.innerHTML='<div class="notice">Ищем в Jamendo и Freesound…</div>';
+ try{
+  const {data,error}=await sb.functions.invoke('freemusic-catalog',{body:{query:q}});
+  if(error)throw error;
+  const tracks=data?.tracks||[];currentTracks=tracks;renderTracks('catalogSearchResults',tracks);
+  const src=data?.sources||{};
+  status.textContent=`Jamendo: ${src.jamendo==='ready'?'подключён':'нужен JAMENDO_CLIENT_ID'} · Freesound: ${src.freesound==='ready'?'подключён':'нужен FREESOUND_API_KEY'}`;
+  if(!tracks.length)box.innerHTML='<div class="notice">Результатов нет. Проверь API-ключи в Supabase Secrets или попробуй другой запрос.</div>';
+ }catch(e){box.innerHTML='<div class="notice">Не удалось выполнить поиск. Опубликуй функцию freemusic-catalog и добавь API-ключи в Supabase Secrets.</div>';status.textContent=e?.message||'Ошибка подключения'}
+}
+
 async function boot(){
  if(!sb){document.getElementById('authView').classList.remove('hidden');return}
  const {data:{session}}=await sb.auth.getSession();currentUser=session?.user||currentUser;
@@ -319,7 +430,7 @@ document.getElementById('repeatPasswordInput').placeholder=language==='ru'?'По
  favoriteIds.clear();await loadFavorites();await loadFriends();renderProfile();applyLanguage();renderMoods();renderThemes();
 }
 async function signOut(){if(sb)await sb.auth.signOut();currentUser=null;myProfile=null;document.getElementById('mainApp').classList.add('hidden');document.getElementById('authView').classList.remove('hidden')}
-function showPage(name){if(name==='search')loadRussianPopular();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='favorites')renderFavorites();if(name==='radio')loadRadio();if(name==='profile'){renderProfile();loadFriends()}if(name==='radio')loadRadio();if(name==='settings'){document.getElementById('displayNameInput').value=myProfile?.display_name||'';document.getElementById('handleInput').value=myProfile?.handle||'';document.getElementById('privacySelect').value=myProfile?.music_visibility||'public'}}
+function showPage(name){if(name==='search')loadRussianPopular();if(name==='ai')loadAIChatHistory();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='favorites')renderFavorites();if(name==='radio')loadRadio();if(name==='profile'){renderProfile();loadFriends()}if(name==='radio')loadRadio();if(name==='settings'){document.getElementById('displayNameInput').value=myProfile?.display_name||'';document.getElementById('handleInput').value=myProfile?.handle||'';document.getElementById('privacySelect').value=myProfile?.music_visibility||'public'}}
 async function searchMusic(){
  const q=document.getElementById('searchInput').value.trim();if(!q)return;
  const box=document.getElementById('searchResults'),lyricsBox=document.getElementById('lyricsResults');
@@ -337,9 +448,11 @@ async function searchMusic(){
   (async()=>{const safeQ=q.replace(/[\\"]/g,' ').trim();const terms=safeQ.split(/\s+/).filter(Boolean).map(w=>'(title:"'+w+'" OR creator:"'+w+'" OR subject:"'+w+'" OR description:"'+w+'")').join(' AND ');const url='https://archive.org/advancedsearch.php?q='+encodeURIComponent('mediatype:audio AND ('+terms+')')+'&fl[]=identifier,title,creator,year,licenseurl&rows=35&page=1&output=json';const r=await fetch(url);if(!r.ok)throw new Error('Internet Archive '+r.status);const d=await r.json();return await Promise.all((d.response?.docs||[]).slice(0,18).map(x=>archiveTrack(x).catch(()=>null)));})(),
   (async()=>{const r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(q));if(!r.ok)throw new Error('LRCLIB '+r.status);return await r.json();})()
  ];
- const settled=await Promise.allSettled(jobs);
+ const catalogPromise=sb?sb.functions.invoke('freemusic-catalog',{body:{query:q}}):Promise.resolve({data:null,error:new Error('Supabase not configured')});
+ const [settled,catalogResponse]=await Promise.all([Promise.allSettled(jobs),catalogPromise]);
  let audioTracks=[];
  for(let i=0;i<6;i++)if(settled[i].status==='fulfilled')audioTracks.push(...settled[i].value.filter(Boolean));
+ if(!catalogResponse.error&&Array.isArray(catalogResponse.data?.tracks))audioTracks.push(...catalogResponse.data.tracks);
  const norm=s=>String(s||'').toLocaleLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  const key=t=>norm(t.title)+'|'+norm(t.artist);
  const unique=new Map();

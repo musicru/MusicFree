@@ -12,7 +12,7 @@
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <title>FreeMusic</title>
-<script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=-grhOdcyK2txpf4fmVvyp-R8BNaHUFk_lhlfXaO86IwNPoM7IBzZpNBcEq5YuPGkUl4WnkwyVObEv_CsJw2cQio0iDR5oidhjxoKjUoI7XPWmfZkt2kakUWuMzaP8E_hLZgoIW7PvsGiHOxKLHLQHJ8wZUdGkJlSfTKEdDhvrW0Zpi03t-JsZTHwUeKxZzpWdZ0Z16W8SoQWZT4-r-zfXw" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=di9Kbbwjvo2y3IZGcoQulBLnEBx9HiFGtD2T2huviasWNBxiOegYMq2LTsV5tH4VR9ME1mgx5QbaMH8sftPPNXG6yQXgroz2hzPtUNnCkmTPidmkXr33sicuR1eYDWZF3uZ59M0UvL1achKbu-4zMX-QuNLMP6AigLl0ukdFJuvHpi1RPCs_fU7EXaTEDE6Gsw0CJi5Wi3fI3HtDW1qPoA" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#101019;--panel:#191927;--panel2:#222236;--text:#f7f5ff;--muted:#a6a4b8;--accent:#9b7bff;--accent2:#52d6c5;--line:#ffffff12;--glow:#9b7bff33}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 90% -10%,var(--glow),transparent 65%),var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding-bottom:110px}
@@ -77,10 +77,13 @@ body{background:radial-gradient(850px 500px at 90% -10%,#ff7a1a20,transparent 65
 @media(max-width:520px){
  .app{padding:13px 11px 28px}.top{margin-bottom:18px}.hero{min-height:0;padding:20px}
  .nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px}.nav button{font-size:10px;padding:7px 1px}.nav button b{font-size:18px}
- .bottom{padding-left:5px;padding-right:5px}.player{bottom:83px}
+ .bottom{padding-left:5px;padding-right:5px;z-index:25}
+ /* Player is docked above the real, measured height of the bottom navigation. */
+ .player{bottom:calc(var(--fm-nav-height, 76px) + 12px);z-index:35;left:7px;right:7px;width:auto;max-width:740px}
  .track{flex-basis:68vw;width:68vw;max-width:245px}
  .auth{margin:4vh 12px;padding:21px}
 }
+@media(min-width:521px){.bottom{z-index:25}.player{z-index:35}}
 
 </style>
 </head>
@@ -103,7 +106,11 @@ body{background:radial-gradient(850px 500px at 90% -10%,#ff7a1a20,transparent 65
   <div class="hero"><h1 id="welcomeTitle">Музыка под твоё настроение</h1><p id="welcomeText">Открывай новые треки, собирай избранное и создавай свой музыкальный мир.</p><button class="primary" onclick="startMix()" id="mixButton">▶ Слушать микс</button></div>
   <h2 id="searchHeading">Поиск музыки</h2>
   <div class="searchbar"><input id="searchInput" placeholder="Название, исполнитель, альбом или слова..." onkeydown="if(event.key==='Enter')searchMusic()"><button class="primary" onclick="searchMusic()" id="searchButton">Найти</button></div>
-  <div class="row between"><span class="muted small" id="searchHint">Поиск по открытой музыкальной библиотеке</span><span class="small muted" id="resultCount"></span></div>
+  <div class="row between"><span class="muted small" id="searchHint">Поиск по музыкальным каталогам</span><span class="small muted" id="resultCount"></span></div>
+  <h2 id="popularRuHeading">Популярное в России</h2>
+  <p class="muted small" id="popularRuText">Популярные песни из доступных музыкальных каталогов. Воспроизведение — прямо здесь.</p>
+  <div class="row between"><span class="small muted" id="popularRuStatus">Подборка хитов и популярных релизов</span><button class="link" id="popularRuRefresh" onclick="loadRussianPopular(true)">Обновить</button></div>
+  <div id="popularRuResults" class="grid" style="margin-top:12px"></div>
   <div id="searchResults" class="grid" style="margin-top:12px"></div>
   <h2 id="lyricsHeading">Тексты песен</h2><div id="lyricsResults" class="grid" style="margin-top:12px"></div>
   <h2 id="moodHeading">Микс по настроению</h2><div class="moods" id="moodButtons"></div>
@@ -295,23 +302,27 @@ document.getElementById('repeatPasswordInput').placeholder=language==='ru'?'По
  favoriteIds.clear();await loadFavorites();await loadFriends();renderProfile();applyLanguage();renderMoods();renderThemes();
 }
 async function signOut(){if(sb)await sb.auth.signOut();currentUser=null;myProfile=null;document.getElementById('mainApp').classList.add('hidden');document.getElementById('authView').classList.remove('hidden')}
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='favorites')renderFavorites();if(name==='radio')loadRadio();if(name==='profile'){renderProfile();loadFriends()}if(name==='radio')loadRadio();if(name==='settings'){document.getElementById('displayNameInput').value=myProfile?.display_name||'';document.getElementById('handleInput').value=myProfile?.handle||'';document.getElementById('privacySelect').value=myProfile?.music_visibility||'public'}}
+function showPage(name){if(name==='search')loadRussianPopular();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));if(name==='favorites')renderFavorites();if(name==='radio')loadRadio();if(name==='profile'){renderProfile();loadFriends()}if(name==='radio')loadRadio();if(name==='settings'){document.getElementById('displayNameInput').value=myProfile?.display_name||'';document.getElementById('handleInput').value=myProfile?.handle||'';document.getElementById('privacySelect').value=myProfile?.music_visibility||'public'}}
 async function searchMusic(){
  const q=document.getElementById('searchInput').value.trim();if(!q)return;
  const box=document.getElementById('searchResults'),lyricsBox=document.getElementById('lyricsResults');
  box.innerHTML=`<div class="notice">${tr('searching')}</div>`;lyricsBox.innerHTML='';
  const jobs=[
   // Yandex Music catalogue metadata (playback opens on the platform).
-  (async()=>{const url='https://api.music.yandex.net/search?text='+encodeURIComponent(q)+'&type=track&page=0';const r=await fetch(url);if(!r.ok)throw new Error('Yandex Music '+r.status);const d=await r.json();const rows=d.result?.tracks?.results||d.result?.tracks?.items||[];return rows.slice(0,50).map(x=>{const artist=(x.artists||[]).map(a=>a.name).join(', ');const album=x.albums?.[0]||{};const cover=album.coverUri?('https://'+album.coverUri.replace(/^https?:\/\//,'').replace('%%','400x400')):'';return {id:'ym:'+x.id,title:x.title||'Untitled',artist:artist||'Yandex Music',album:album.title||'',cover,url:'',source:'Яндекс Музыка · каталог',hasLicense:false,external:'https://music.yandex.ru/search?text='+encodeURIComponent(q),releaseDate:album.year||''}});})(),
+  (async()=>{const url='https://api.music.yandex.net/search?text='+encodeURIComponent(q)+'&type=track&page=0';const r=await fetch(url);if(!r.ok)throw new Error('Yandex Music '+r.status);const d=await r.json();const rows=d.result?.tracks?.results||d.result?.tracks?.items||[];return rows.slice(0,100).map(x=>{const artist=(x.artists||[]).map(a=>a.name).join(', ');const album=x.albums?.[0]||{};const cover=album.coverUri?('https://'+album.coverUri.replace(/^https?:\/\//,'').replace('%%','400x400')):'';return {id:'ym:'+x.id,title:x.title||'Untitled',artist:artist||'Yandex Music',album:album.title||'',cover,url:'',source:'Яндекс Музыка · каталог',hasLicense:false,external:'https://music.yandex.ru/search?text='+encodeURIComponent(q),releaseDate:album.year||''}});})(),
   // Deezer adds a wider catalogue and playable previews where available.
-  (async()=>{const url='https://api.deezer.com/search/track?q='+encodeURIComponent(q)+'&limit=50';const r=await fetch(url);if(!r.ok)throw new Error('Deezer '+r.status);const d=await r.json();return (d.data||[]).map(x=>({id:'deezer:'+x.id,title:x.title||'Untitled',artist:x.artist?.name||'Unknown artist',album:x.album?.title||'',cover:x.album?.cover_xl||x.album?.cover_big||x.album?.cover||'',url:x.preview||'',source:'Deezer',hasLicense:false,external:x.link||'https://www.deezer.com/search/'+encodeURIComponent(q),releaseDate:x.release_date||''}));})(),
-  (async()=>{const url='https://api.audius.co/v1/tracks/search?query='+encodeURIComponent(q)+'&limit=30&sort_method=relevant&app_name=FreeMusic';const r=await fetch(url);if(!r.ok)throw new Error('Audius '+r.status);const d=await r.json();return (d.data||[]).filter(x=>x.is_streamable!==false).map(x=>({id:'aud:'+x.id,title:x.title||'Untitled',artist:x.user?.name||'Audius artist',album:'',cover:x.artwork?.['480x480']||x.artwork?.['150x150']||'',url:'https://api.audius.co/v1/tracks/'+encodeURIComponent(x.id)+'/stream?app_name=FreeMusic',source:'Audius',hasLicense:false,external:x.permalink||'https://audius.co',releaseDate:x.release_date||''}));})(),
+  (async()=>{const url='https://api.deezer.com/search/track?q='+encodeURIComponent(q)+'&limit=100';const r=await fetch(url);if(!r.ok)throw new Error('Deezer '+r.status);const d=await r.json();return (d.data||[]).map(x=>({id:'deezer:'+x.id,title:x.title||'Untitled',artist:x.artist?.name||'Unknown artist',album:x.album?.title||'',cover:x.album?.cover_xl||x.album?.cover_big||x.album?.cover||'',url:x.preview||'',source:'Deezer',hasLicense:false,external:x.link||'https://www.deezer.com/search/'+encodeURIComponent(q),releaseDate:x.release_date||''}));})(),
+  (async()=>{const url='https://api.audius.co/v1/tracks/search?query='+encodeURIComponent(q)+'&limit=50&sort_method=relevant&app_name=FreeMusic';const r=await fetch(url);if(!r.ok)throw new Error('Audius '+r.status);const d=await r.json();return (d.data||[]).filter(x=>x.is_streamable!==false).map(x=>({id:'aud:'+x.id,title:x.title||'Untitled',artist:x.user?.name||'Audius artist',album:'',cover:x.artwork?.['480x480']||x.artwork?.['150x150']||'',url:'https://api.audius.co/v1/tracks/'+encodeURIComponent(x.id)+'/stream?app_name=FreeMusic',source:'Audius',hasLicense:false,external:x.permalink||'https://audius.co',releaseDate:x.release_date||''}));})(),
+  // Apple/iTunes public catalogue: broad metadata, artwork and licensed short previews.
+  (async()=>{const url='https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=song&limit=200&country=ru';const r=await fetch(url);if(!r.ok)throw new Error('Apple catalog '+r.status);const d=await r.json();return (d.results||[]).map(x=>({id:'itunes:'+x.trackId,title:x.trackName||'Untitled',artist:x.artistName||'Unknown artist',album:x.collectionName||'',cover:(x.artworkUrl100||'').replace('100x100bb','600x600bb'),url:x.previewUrl||'',source:'Apple Music / iTunes',hasLicense:false,external:x.trackViewUrl||'https://music.apple.com/search?term='+encodeURIComponent(q),releaseDate:x.releaseDate||''}));})(),
+  // MusicBrainz broadens metadata discovery for recordings not indexed by the stores above.
+  (async()=>{const url='https://musicbrainz.org/ws/2/recording/?query='+encodeURIComponent(q)+'&fmt=json&limit=30';const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('MusicBrainz '+r.status);const d=await r.json();return (d.recordings||[]).map(x=>({id:'mb:'+x.id,title:x.title||'Untitled',artist:(x['artist-credit']||[]).map(a=>a.name||a.artist?.name||'').filter(Boolean).join(', ')||'Unknown artist',album:x.releases?.[0]?.title||'',cover:'',url:'',source:'MusicBrainz · metadata',hasLicense:false,external:'https://musicbrainz.org/recording/'+x.id,releaseDate:x['first-release-date']||''}));})(),
   (async()=>{const safeQ=q.replace(/[\\"]/g,' ').trim();const terms=safeQ.split(/\s+/).filter(Boolean).map(w=>'(title:"'+w+'" OR creator:"'+w+'" OR subject:"'+w+'" OR description:"'+w+'")').join(' AND ');const url='https://archive.org/advancedsearch.php?q='+encodeURIComponent('mediatype:audio AND ('+terms+')')+'&fl[]=identifier,title,creator,year,licenseurl&rows=35&page=1&output=json';const r=await fetch(url);if(!r.ok)throw new Error('Internet Archive '+r.status);const d=await r.json();return await Promise.all((d.response?.docs||[]).slice(0,18).map(x=>archiveTrack(x).catch(()=>null)));})(),
   (async()=>{const r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(q));if(!r.ok)throw new Error('LRCLIB '+r.status);return await r.json();})()
  ];
  const settled=await Promise.allSettled(jobs);
  let audioTracks=[];
- for(let i=0;i<4;i++)if(settled[i].status==='fulfilled')audioTracks.push(...settled[i].value.filter(Boolean));
+ for(let i=0;i<6;i++)if(settled[i].status==='fulfilled')audioTracks.push(...settled[i].value.filter(Boolean));
  const norm=s=>String(s||'').toLocaleLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  const key=t=>norm(t.title)+'|'+norm(t.artist);
  const unique=new Map();
@@ -323,19 +334,37 @@ async function searchMusic(){
   const score=t=>{const title=norm(t.title),artist=norm(t.artist);let n=(title===nq?5:0)+(artist===nq?4:0)+(title.includes(nq)?2:0)+(artist.includes(nq)?1:0);const y=Date.parse(t.releaseDate||'');if(y)n+=Math.max(0,(y-Date.UTC(2020,0,1))/Date.UTC(2030,0,1))*0.15;return n};
   return score(b)-score(a);
  });
- const lyrics=settled[4].status==='fulfilled'?settled[4].value:[];
- document.getElementById('resultCount').textContent=currentTracks.length;renderPlatformSearchLinks(q);
+ const lyrics=settled[6].status==='fulfilled'?settled[6].value:[];
+ document.getElementById('resultCount').textContent=currentTracks.length;
  renderTracks('searchResults',currentTracks);
  if(lyrics.length){lyricsBox.innerHTML=lyrics.slice(0,16).map(x=>{const lyric=(x.plainLyrics||'').trim();const snippet=lyric?lyric.slice(0,500)+(lyric.length>500?'…':''):(language==='ru'?'Текст пока недоступен':'Lyrics are not available');return `<article class="track"><div class="tracktitle">${esc(x.trackName||'')}</div><div class="trackartist">${esc(x.artistName||'')}${x.albumName?' · '+esc(x.albumName):''}</div><details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--accent)">${language==='ru'?'Показать текст':'Show lyrics'}</summary><p class="small" style="white-space:pre-wrap;line-height:1.55">${esc(snippet)}</p></details><div class="small muted" style="margin-top:8px">LRCLIB · ${language==='ru'?'текст песни':'lyrics'}</div></article>`}).join('')}
  else lyricsBox.innerHTML=`<div class="notice" style="grid-column:1/-1">${language==='ru'?'Тексты по этому запросу не найдены. LRCLIB ищет по названию, исполнителю и альбому, а не по произвольной фразе внутри текста.':'No lyrics records found. LRCLIB searches title, artist and album, not arbitrary phrases inside lyrics.'}</div>`;
  if(!currentTracks.length&&settled.every(x=>x.status==='rejected'))box.innerHTML=`<div class="notice">${tr('noResults')} ${language==='ru'?'Проверь подключение к интернету.':'Check your internet connection.'}</div>`;
 }
-function renderPlatformSearchLinks(q){
- let old=document.getElementById('platformSearchLinks');if(!old){old=document.createElement('div');old.id='platformSearchLinks';document.getElementById('searchResults').before(old)}
- const query=encodeURIComponent(q);
- const items=language==='ru'?[['Яндекс Музыка',`https://music.yandex.ru/search?text=${query}`],['VK Музыка',`https://vk.com/audio?section=search&q=${query}`],['Звук',`https://zvuk.com/search?query=${query}`],['МТС / КИОН Музыка',`https://music.mts.ru/search?query=${query}`],['Zaycev.net',`https://zaycev.net/search.html?query=${query}`],['Wink Музыка','https://wink.ru/music']]:[['Yandex Music',`https://music.yandex.com/search?text=${query}`],['VK Music','https://vk.com/music'],['Zvuk','https://zvuk.com/'],['MTS / KION Music','https://music.mts.ru/'],['Zaycev.net','https://zaycev.net/'],['Wink Music','https://wink.ru/music']];
- old.className='platform-links';old.innerHTML=items.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]} ↗</a>`).join('');
+function renderPlatformSearchLinks(){const old=document.getElementById('platformSearchLinks');if(old)old.remove()}
+
+let russianPopularLoaded=false;
+async function loadRussianPopular(force=false){
+ const box=document.getElementById('popularRuResults'),status=document.getElementById('popularRuStatus');
+ if(!box||(!force&&russianPopularLoaded))return;
+ box.innerHTML=`<div class="notice">${language==='ru'?'Загружаем популярные песни…':'Loading popular tracks…'}</div>`;
+ if(status)status.textContent=language==='ru'?'Обновляем музыкальную подборку':'Refreshing music selection';
+ const jobs=[
+  (async()=>{const r=await fetch('https://rss.applemarketingtools.com/api/v2/ru/music/most-played/100/songs.json');if(!r.ok)throw new Error('Apple charts '+r.status);const d=await r.json();return (d.feed?.results||[]).map(x=>({id:'applechart:'+x.id,title:x.name||'Untitled',artist:x.artistName||'Unknown artist',album:x.collectionName||'',cover:x.artworkUrl100||'',url:'',source:'Apple Music · чарт России',hasLicense:false,external:'',releaseDate:x.releaseDate||''}));})(),
+  (async()=>{const r=await fetch('https://api.deezer.com/chart/0/tracks?limit=100');if(!r.ok)throw new Error('Deezer chart '+r.status);const d=await r.json();return (d.data||[]).map(x=>({id:'deezer:'+x.id,title:x.title||'Untitled',artist:x.artist?.name||'Unknown artist',album:x.album?.title||'',cover:x.album?.cover_xl||x.album?.cover_big||'',url:x.preview||'',source:'Deezer · популярное',hasLicense:false,external:'',releaseDate:x.release_date||''}));})(),
+  (async()=>{const r=await fetch('https://api.music.yandex.net/search?text='+encodeURIComponent('русские хиты')+'&type=track&page=0');if(!r.ok)throw new Error('Yandex '+r.status);const d=await r.json();const rows=d.result?.tracks?.results||d.result?.tracks?.items||[];return rows.slice(0,100).map(x=>{const a=x.albums?.[0]||{};return {id:'ym:'+x.id,title:x.title||'Untitled',artist:(x.artists||[]).map(v=>v.name).join(', ')||'Исполнитель',album:a.title||'',cover:a.coverUri?('https://'+a.coverUri.replace(/^https?:\/\//,'').replace('%%','400x400')):'',url:'',source:'Яндекс Музыка · каталог',hasLicense:false,external:'',releaseDate:a.year||''}});})()
+ ];
+ const settled=await Promise.allSettled(jobs);let rows=[];for(const x of settled)if(x.status==='fulfilled')rows.push(...x.value);
+ const norm=s=>String(s||'').toLocaleLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const map=new Map();for(const t of rows){const k=norm(t.title)+'|'+norm(t.artist);if(!map.has(k)||(!map.get(k).url&&t.url))map.set(k,t)}
+ rows=[...map.values()];
+ const cyr=t=>/[а-яё]/i.test((t.title||'')+' '+(t.artist||''));
+ rows.sort((a,b)=>Number(cyr(b))-Number(cyr(a))||Number(!!b.url)-Number(!!a.url));
+ window.russianPopularTracks=rows;currentTracks=rows;
+ if(rows.length){box.innerHTML=rows.slice(0,60).map(trackCard).join('');russianPopularLoaded=true;if(status)status.textContent=language==='ru'?`Найдено ${rows.length} песен · русскоязычные релизы выше`:`${rows.length} tracks found`;}
+ else {box.innerHTML=`<div class="notice">${language==='ru'?'Не удалось загрузить чарты. Попробуй обновить подборку.':'Could not load charts. Try refreshing.'}</div>`;if(status)status.textContent=language==='ru'?'Источники временно недоступны':'Sources temporarily unavailable';}
 }
+
 async function archiveTrack(d){
  const id=d.identifier;const res=await fetch('https://archive.org/metadata/'+encodeURIComponent(id));if(!res.ok)return null;
  const meta=await res.json(),files=meta.files||[];
@@ -345,7 +374,7 @@ async function archiveTrack(d){
  const title=Array.isArray(d.title)?d.title[0]:d.title||id,creator=Array.isArray(d.creator)?d.creator.join(', '):d.creator||'Internet Archive';
  return {id:'ia:'+id+':'+f.name,title:String(title),artist:String(creator),cover:'',url:'https://archive.org/download/'+encodeURIComponent(id)+'/'+f.name.split('/').map(encodeURIComponent).join('/'),license:d.licenseurl||'Не указана — проверь условия на странице источника',source:'Internet Archive',hasLicense:!!d.licenseurl,external:'https://archive.org/details/'+encodeURIComponent(id)};
 }
-function trackCard(t){const saved=favoriteIds.has(t.id),isCurrent=currentTrack?.id===t.id&&!document.getElementById('audio').paused;const playLabel=isCurrent?(language==='ru'?'■ Остановить':'■ Stop'):tr('play');return `<article class="track"><div class="cover">${t.cover?`<img src="${esc(t.cover)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">`:'♫'}</div><div class="tracktitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="trackartist">${esc(t.artist)}</div>${t.album?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.album)}</div>`:''}<div class="small muted" style="margin-top:5px">${esc(t.source||'Music catalog')}${t.releaseDate?' · '+esc(String(t.releaseDate).slice(0,4)):''}${t.url?'':' · '+(language==='ru'?'только страница источника':'source page only')}</div><div class="trackactions"><button class="play" ${t.url?'':'disabled'} onclick="${t.url?(isCurrent?'stopTrack()':`playTrack('${encodeURIComponent(t.id)}')`):'return false'}">${playLabel}</button><button onclick="toggleFavorite('${encodeURIComponent(t.id)}')">${saved?tr('added'):tr('add')}</button></div><a href="${esc(t.external||'https://archive.org')}" target="_blank" rel="noopener" class="small muted" style="display:block;margin-top:8px">${language==='ru'?'Открыть источник':'Open source'} ↗</a></article>`}
+function trackCard(t){const saved=favoriteIds.has(t.id),isCurrent=currentTrack?.id===t.id&&!document.getElementById('audio').paused;const playLabel=isCurrent?(language==='ru'?'■ Остановить':'■ Stop'):tr('play');return `<article class="track"><div class="cover">${t.cover?`<img src="${esc(t.cover)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">`:'♫'}</div><div class="tracktitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="trackartist">${esc(t.artist)}</div>${t.album?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.album)}</div>`:''}<div class="small muted" style="margin-top:5px">${esc(t.source||'Music catalog')}${t.releaseDate?' · '+esc(String(t.releaseDate).slice(0,4)):''}${t.url?'':' · '+(language==='ru'?'только страница источника':'source page only')}</div><div class="trackactions"><button class="play" ${t.url?'':'disabled'} onclick="${t.url?(isCurrent?'stopTrack()':`playTrack('${encodeURIComponent(t.id)}')`):'return false'}">${playLabel}</button><button onclick="toggleFavorite('${encodeURIComponent(t.id)}')">${saved?tr('added'):tr('add')}</button></div><div class="small muted" style="margin-top:8px">${t.url?(language==='ru'?'Воспроизведение в FreeMusic':'Play in FreeMusic'):(language==='ru'?'Нет доступного аудиопотока':'No playable audio stream')}</div></article>`}
 function renderTracks(id,tracks){let el=document.getElementById(id);el.innerHTML=tracks.length?tracks.map(trackCard).join():`<div class="empty" style="grid-column:1/-1">${tr('noResults')}</div>`}
 function playTrack(encoded){
  let id=decodeURIComponent(encoded);
@@ -399,6 +428,19 @@ function setupMediaSession(){
 
 function togglePlay(){let a=document.getElementById('audio');if(!a.src)return;if(a.paused)a.play().catch(()=>{});else a.pause()}
 function stopTrack(){let a=document.getElementById('audio');a.pause();a.removeAttribute('src');a.load();document.getElementById('player').style.display='none';if('mediaSession' in navigator)navigator.mediaSession.playbackState='none'}
+// Keep the mini-player clear of the bottom navigation on phones.
+const bottomNavigation=document.querySelector('.bottom');
+function syncPlayerDock(){
+ if(!bottomNavigation)return;
+ const mobile=window.matchMedia('(max-width: 520px)').matches;
+ const navHeight=mobile?Math.ceil(bottomNavigation.getBoundingClientRect().height):0;
+ document.documentElement.style.setProperty('--fm-nav-height',navHeight+'px');
+}
+syncPlayerDock();
+window.addEventListener('resize',syncPlayerDock,{passive:true});
+window.addEventListener('orientationchange',()=>requestAnimationFrame(syncPlayerDock),{passive:true});
+if('ResizeObserver' in window&&bottomNavigation){new ResizeObserver(syncPlayerDock).observe(bottomNavigation);}
+
 const playerGesture=document.getElementById('player');
 let playerTouchStart=null;
 playerGesture.addEventListener('touchstart',e=>{if(e.target.closest('button'))return;const t=e.changedTouches[0];playerTouchStart={x:t.clientX,y:t.clientY};},{passive:true});

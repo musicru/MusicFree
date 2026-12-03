@@ -1,0 +1,19 @@
+{
+  "name": "freemusic-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FreeMusic Android wrapper",
+  "scripts": {
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android",
+    "build:android": "cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

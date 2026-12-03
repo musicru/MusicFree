@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11111b">
+<meta name="theme-color" content="#0d0e10">\n<meta name="description" content="FreeMusic — поиск музыки, российские хиты, радио и избранное.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,7 +12,7 @@
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <title>FreeMusic</title>
-<script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=di9Kbbwjvo2y3IZGcoQulBLnEBx9HiFGtD2T2huviasWNBxiOegYMq2LTsV5tH4VR9ME1mgx5QbaMH8sftPPNXG6yQXgroz2hzPtUNnCkmTPidmkXr33sicuR1eYDWZF3uZ59M0UvL1achKbu-4zMX-QuNLMP6AigLl0ukdFJuvHpi1RPCs_fU7EXaTEDE6Gsw0CJi5Wi3fI3HtDW1qPoA" charset="UTF-8"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#101019;--panel:#191927;--panel2:#222236;--text:#f7f5ff;--muted:#a6a4b8;--accent:#9b7bff;--accent2:#52d6c5;--line:#ffffff12;--glow:#9b7bff33}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 90% -10%,var(--glow),transparent 65%),var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding-bottom:110px}
@@ -84,6 +84,23 @@ body{background:radial-gradient(850px 500px at 90% -10%,#ff7a1a20,transparent 65
  .auth{margin:4vh 12px;padding:21px}
 }
 @media(min-width:521px){.bottom{z-index:25}.player{z-index:35}}
+
+
+/* Dynamic themes: all surfaces, not just the accent, follow the selected palette. */
+:root{--bg:#0d0e10;--panel:#17191d;--panel2:#22252b;--text:#fffaf5;--muted:#aaa39d;--accent:#ff7a1a;--accent2:#ffb15c;--line:#ffffff16;--glow:#ff781a35;--surface-grad:linear-gradient(155deg,#202226,#15171b);--hero-grad:linear-gradient(125deg,#ff7a1a35,#241b16 55%,#17191d);--player-grad:linear-gradient(110deg,#28221ef5,#1c1d20f5)}
+body{background:radial-gradient(850px 500px at 90% -10%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 65%),radial-gradient(700px 420px at -15% 35%,color-mix(in srgb,var(--accent2) 7%,transparent),transparent 60%),var(--bg);color:var(--text)}
+.hero{background:var(--hero-grad);border-color:color-mix(in srgb,var(--accent) 28%,var(--line))}
+.track,.auth,.profilehead,.userrow,.notice,.themebtn,.import-panel,.radio-card{background:var(--surface-grad);color:var(--text);border-color:var(--line)}
+.player{background:var(--player-grad);border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.secondary,.iconbtn,.pill{background:color-mix(in srgb,var(--panel2) 82%,transparent);color:var(--text);border-color:var(--line)}
+.field input,.field select,#radioCountry{background:var(--panel);color:var(--text);border-color:var(--line)}
+.searchbar{background:color-mix(in srgb,var(--panel) 70%,transparent);border-color:var(--line)}
+.bottom{background:color-mix(in srgb,var(--bg) 90%,transparent);border-color:var(--line)}
+.nav button.active{color:var(--accent)}
+.primary,.trackactions .play{background:linear-gradient(110deg,var(--accent),var(--accent2));color:#17120e}
+.progress i{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.themebtn[aria-pressed="true"]{border:2px solid var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.track .cover{background:linear-gradient(135deg,var(--accent),var(--accent2))}
 
 </style>
 </head>
@@ -316,7 +333,7 @@ async function searchMusic(){
   // Apple/iTunes public catalogue: broad metadata, artwork and licensed short previews.
   (async()=>{const url='https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=song&limit=200&country=ru';const r=await fetch(url);if(!r.ok)throw new Error('Apple catalog '+r.status);const d=await r.json();return (d.results||[]).map(x=>({id:'itunes:'+x.trackId,title:x.trackName||'Untitled',artist:x.artistName||'Unknown artist',album:x.collectionName||'',cover:(x.artworkUrl100||'').replace('100x100bb','600x600bb'),url:x.previewUrl||'',source:'Apple Music / iTunes',hasLicense:false,external:x.trackViewUrl||'https://music.apple.com/search?term='+encodeURIComponent(q),releaseDate:x.releaseDate||''}));})(),
   // MusicBrainz broadens metadata discovery for recordings not indexed by the stores above.
-  (async()=>{const url='https://musicbrainz.org/ws/2/recording/?query='+encodeURIComponent(q)+'&fmt=json&limit=30';const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('MusicBrainz '+r.status);const d=await r.json();return (d.recordings||[]).map(x=>({id:'mb:'+x.id,title:x.title||'Untitled',artist:(x['artist-credit']||[]).map(a=>a.name||a.artist?.name||'').filter(Boolean).join(', ')||'Unknown artist',album:x.releases?.[0]?.title||'',cover:'',url:'',source:'MusicBrainz · metadata',hasLicense:false,external:'https://musicbrainz.org/recording/'+x.id,releaseDate:x['first-release-date']||''}));})(),
+  (async()=>{const url='https://musicbrainz.org/ws/2/recording/?query='+encodeURIComponent(q)+'&fmt=json&limit=30';const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('MusicBrainz '+r.status);const d=await r.json();return (d.recordings||[]).map(x=>({id:'mb:'+x.id,title:x.title||'Untitled',artist:(x['artist-credit']||[]).map(a=>a.name||a.artist?.name||'').filter(Boolean).join(', ')||'Unknown artist',album:x.releases?.[0]?.title||'',cover:'',url:'',musicbrainzRelease:x.releases?.[0]?.id||'',source:'MusicBrainz · metadata',hasLicense:false,external:'https://musicbrainz.org/recording/'+x.id,releaseDate:x['first-release-date']||''}));})(),
   (async()=>{const safeQ=q.replace(/[\\"]/g,' ').trim();const terms=safeQ.split(/\s+/).filter(Boolean).map(w=>'(title:"'+w+'" OR creator:"'+w+'" OR subject:"'+w+'" OR description:"'+w+'")').join(' AND ');const url='https://archive.org/advancedsearch.php?q='+encodeURIComponent('mediatype:audio AND ('+terms+')')+'&fl[]=identifier,title,creator,year,licenseurl&rows=35&page=1&output=json';const r=await fetch(url);if(!r.ok)throw new Error('Internet Archive '+r.status);const d=await r.json();return await Promise.all((d.response?.docs||[]).slice(0,18).map(x=>archiveTrack(x).catch(()=>null)));})(),
   (async()=>{const r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(q));if(!r.ok)throw new Error('LRCLIB '+r.status);return await r.json();})()
  ];
@@ -330,7 +347,8 @@ async function searchMusic(){
  currentTracks=[...unique.values()];
  // Exact title/artist matches first; newer dated releases get a small tie-break boost.
  const nq=norm(q);
- currentTracks.sort((a,b)=>{
+ currentTracks.forEach(t=>{if(!t.external){const term=encodeURIComponent((t.artist||'')+' '+(t.title||''));t.external='https://music.yandex.ru/search?text='+term;}});
+  currentTracks.sort((a,b)=>{
   const score=t=>{const title=norm(t.title),artist=norm(t.artist);let n=(title===nq?5:0)+(artist===nq?4:0)+(title.includes(nq)?2:0)+(artist.includes(nq)?1:0);const y=Date.parse(t.releaseDate||'');if(y)n+=Math.max(0,(y-Date.UTC(2020,0,1))/Date.UTC(2030,0,1))*0.15;return n};
   return score(b)-score(a);
  });
@@ -340,6 +358,13 @@ async function searchMusic(){
  if(lyrics.length){lyricsBox.innerHTML=lyrics.slice(0,16).map(x=>{const lyric=(x.plainLyrics||'').trim();const snippet=lyric?lyric.slice(0,500)+(lyric.length>500?'…':''):(language==='ru'?'Текст пока недоступен':'Lyrics are not available');return `<article class="track"><div class="tracktitle">${esc(x.trackName||'')}</div><div class="trackartist">${esc(x.artistName||'')}${x.albumName?' · '+esc(x.albumName):''}</div><details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--accent)">${language==='ru'?'Показать текст':'Show lyrics'}</summary><p class="small" style="white-space:pre-wrap;line-height:1.55">${esc(snippet)}</p></details><div class="small muted" style="margin-top:8px">LRCLIB · ${language==='ru'?'текст песни':'lyrics'}</div></article>`}).join('')}
  else lyricsBox.innerHTML=`<div class="notice" style="grid-column:1/-1">${language==='ru'?'Тексты по этому запросу не найдены. LRCLIB ищет по названию, исполнителю и альбому, а не по произвольной фразе внутри текста.':'No lyrics records found. LRCLIB searches title, artist and album, not arbitrary phrases inside lyrics.'}</div>`;
  if(!currentTracks.length&&settled.every(x=>x.status==='rejected'))box.innerHTML=`<div class="notice">${tr('noResults')} ${language==='ru'?'Проверь подключение к интернету.':'Check your internet connection.'}</div>`;
+}
+async function enrichMissingCovers(tracks){
+ const targets=tracks.filter(t=>!t.cover&&t.musicbrainzRelease).slice(0,30);
+ await Promise.allSettled(targets.map(async t=>{
+  try{const r=await fetch('https://coverartarchive.org/release/'+encodeURIComponent(t.musicbrainzRelease)+'/front-500',{method:'HEAD',redirect:'follow'});if(r.ok){t.cover=r.url||'https://coverartarchive.org/release/'+encodeURIComponent(t.musicbrainzRelease)+'/front-500';const img=document.querySelectorAll('.track');for(const card of img){const title=card.querySelector('.tracktitle')?.textContent;if(title===t.title){const cover=card.querySelector('.cover');if(cover)cover.innerHTML=`<img loading="lazy" src="${esc(t.cover)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">`;}}}}
+  catch(e){}
+ }));
 }
 function renderPlatformSearchLinks(){const old=document.getElementById('platformSearchLinks');if(old)old.remove()}
 
@@ -374,7 +399,7 @@ async function archiveTrack(d){
  const title=Array.isArray(d.title)?d.title[0]:d.title||id,creator=Array.isArray(d.creator)?d.creator.join(', '):d.creator||'Internet Archive';
  return {id:'ia:'+id+':'+f.name,title:String(title),artist:String(creator),cover:'',url:'https://archive.org/download/'+encodeURIComponent(id)+'/'+f.name.split('/').map(encodeURIComponent).join('/'),license:d.licenseurl||'Не указана — проверь условия на странице источника',source:'Internet Archive',hasLicense:!!d.licenseurl,external:'https://archive.org/details/'+encodeURIComponent(id)};
 }
-function trackCard(t){const saved=favoriteIds.has(t.id),isCurrent=currentTrack?.id===t.id&&!document.getElementById('audio').paused;const playLabel=isCurrent?(language==='ru'?'■ Остановить':'■ Stop'):tr('play');return `<article class="track"><div class="cover">${t.cover?`<img src="${esc(t.cover)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">`:'♫'}</div><div class="tracktitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="trackartist">${esc(t.artist)}</div>${t.album?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.album)}</div>`:''}<div class="small muted" style="margin-top:5px">${esc(t.source||'Music catalog')}${t.releaseDate?' · '+esc(String(t.releaseDate).slice(0,4)):''}${t.url?'':' · '+(language==='ru'?'только страница источника':'source page only')}</div><div class="trackactions"><button class="play" ${t.url?'':'disabled'} onclick="${t.url?(isCurrent?'stopTrack()':`playTrack('${encodeURIComponent(t.id)}')`):'return false'}">${playLabel}</button><button onclick="toggleFavorite('${encodeURIComponent(t.id)}')">${saved?tr('added'):tr('add')}</button></div><div class="small muted" style="margin-top:8px">${t.url?(language==='ru'?'Воспроизведение в FreeMusic':'Play in FreeMusic'):(language==='ru'?'Нет доступного аудиопотока':'No playable audio stream')}</div></article>`}
+function trackCard(t){const saved=favoriteIds.has(t.id),isCurrent=currentTrack?.id===t.id&&!document.getElementById('audio').paused;const playLabel=isCurrent?(language==='ru'?'■ Остановить':'■ Stop'):tr('play');return `<article class="track"><div class="cover">${t.cover?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(t.cover)}" onerror="this.remove()" style="width:100%;height:100%;object-fit:cover;border-radius:12px" alt="">`:'♫'}</div><div class="tracktitle" title="${esc(t.title)}">${esc(t.title)}</div><div class="trackartist">${esc(t.artist)}</div>${t.album?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.album)}</div>`:''}<div class="small muted" style="margin-top:5px">${esc(t.source||'Music catalog')}${t.releaseDate?' · '+esc(String(t.releaseDate).slice(0,4)):''}${t.url?'':' · '+(language==='ru'?'только страница источника':'source page only')}</div><div class="trackactions"><button class="play" ${t.url?'':'disabled'} onclick="${t.url?(isCurrent?'stopTrack()':`playTrack('${encodeURIComponent(t.id)}')`):'return false'}">${playLabel}</button><button onclick="toggleFavorite('${encodeURIComponent(t.id)}')">${saved?tr('added'):tr('add')}</button></div><div class="small muted" style="margin-top:8px">${t.url?(language==='ru'?'Воспроизведение в FreeMusic':'Play in FreeMusic'):(language==='ru'?'Нет доступного аудиопотока':'No playable audio stream')}</div></article>`}
 function renderTracks(id,tracks){let el=document.getElementById(id);el.innerHTML=tracks.length?tracks.map(trackCard).join():`<div class="empty" style="grid-column:1/-1">${tr('noResults')}</div>`}
 function playTrack(encoded){
  let id=decodeURIComponent(encoded);
@@ -396,7 +421,7 @@ function playQueueItem(index){
  document.getElementById('playerArtist').textContent=t.artist;
  document.getElementById('player').style.display='flex';
  updateMediaMetadata();
- a.play().then(()=>{document.getElementById('playerToggle').textContent='Ⅱ';updatePositionState()})
+ setupMediaSession();a.play().then(()=>{document.getElementById('playerToggle').textContent='Ⅱ';if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';updatePositionState()})
  .catch(()=>{document.getElementById('playerToggle').textContent='▶';toast(tr('noAudio'))});
 }
 function nextTrack(){if(!playbackQueue.length)return;playQueueItem((playbackIndex+1)%playbackQueue.length)}
@@ -426,6 +451,13 @@ function setupMediaSession(){
  Object.entries(handlers).forEach(([name,fn])=>{try{navigator.mediaSession.setActionHandler(name,fn)}catch(e){}});
 }
 
+const audioElement=document.getElementById('audio');
+audioElement.addEventListener('play',()=>{document.getElementById('playerToggle').textContent='Ⅱ';if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';updatePositionState()});
+audioElement.addEventListener('pause',()=>{document.getElementById('playerToggle').textContent='▶';if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused'});
+audioElement.addEventListener('ended',()=>{if(playbackQueue.length)nextTrack()});
+audioElement.addEventListener('timeupdate',()=>{if(Number.isFinite(audioElement.duration)&&audioElement.duration>0){document.getElementById('progressBar').style.width=(audioElement.currentTime/audioElement.duration*100)+'%';updatePositionState()}});
+audioElement.addEventListener('loadedmetadata',updatePositionState);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentTrack)updatePositionState()});
 function togglePlay(){let a=document.getElementById('audio');if(!a.src)return;if(a.paused)a.play().catch(()=>{});else a.pause()}
 function stopTrack(){let a=document.getElementById('audio');a.pause();a.removeAttribute('src');a.load();document.getElementById('player').style.display='none';if('mediaSession' in navigator)navigator.mediaSession.playbackState='none'}
 // Keep the mini-player clear of the bottom navigation on phones.
@@ -599,8 +631,20 @@ async function loadFriends(){
 async function renderProfile(){
  if(!myProfile)return;document.getElementById('profileName').textContent=myProfile.display_name||myProfile.handle;document.getElementById('profileHandle').textContent='@'+myProfile.handle;document.getElementById('avatar').textContent=(myProfile.display_name||myProfile.handle||'F').slice(0,1).toUpperCase();document.getElementById('myMusicCount').textContent=(window.allFavorites||[]).length+' '+tr('tracks');renderTracks('profileMusic',window.allFavorites||[]);if(!(window.allFavorites||[]).length)document.getElementById('profileMusic').innerHTML=`<div class="empty" style="grid-column:1/-1">${tr('noFav')}</div>`;
 }
-function renderThemes(){let el=document.getElementById('themeGrid');el.innerHTML=themes.map((t,i)=>`<button class="themebtn" onclick="setTheme(${i})"><span class="dot" style="background:${t[1]}"></span>${tr('themeNames')[i]} ${localStorage.getItem('fm_theme')==i?'✓':''}</button>`).join('')}
-function setTheme(i){let t=themes[i];document.documentElement.style.setProperty('--accent',t[1]);document.documentElement.style.setProperty('--accent2',t[2]);document.documentElement.style.setProperty('--glow',t[1]+'33');localStorage.setItem('fm_theme',i);renderThemes()}
+function renderThemes(){let el=document.getElementById('themeGrid');if(!el)return;const selected=Number(localStorage.getItem('fm_theme')??0);el.innerHTML=themes.map((t,i)=>`<button class="themebtn" type="button" aria-pressed="${selected===i}" onclick="setTheme(${i})"><span class="dot" style="background:${t[1]}"></span>${tr('themeNames')[i]} ${selected===i?'✓':''}</button>`).join('')}
+function setTheme(i){i=Number(i);if(!Number.isInteger(i)||!themes[i])i=0;const t=themes[i];const palettes=[
+{bg:'#0d0e10',panel:'#17191d',panel2:'#22252b',text:'#fffaf5',muted:'#aaa39d'},
+{bg:'#100e0a',panel:'#1d1912',panel2:'#302719',text:'#fff9eb',muted:'#c2b69e'},
+{bg:'#100d0e',panel:'#1e1718',panel2:'#302225',text:'#fff5f3',muted:'#c2aaa7'},
+{bg:'#120b10',panel:'#21131d',panel2:'#351d2d',text:'#fff4fa',muted:'#c5a6b8'},
+{bg:'#08121a',panel:'#101f2a',panel2:'#193344',text:'#f1fbff',muted:'#9ebbc9'},
+{bg:'#100d19',panel:'#1b1730',panel2:'#292344',text:'#f8f4ff',muted:'#b5a9d2'},
+{bg:'#0b130e',panel:'#142219',panel2:'#203629',text:'#f2fff5',muted:'#a8c3ad'},
+{bg:'#101010',panel:'#1b1b1b',panel2:'#292929',text:'#fafafa',muted:'#b0b0b0'}];
+const p=palettes[i];Object.entries({...p,accent:t[1],accent2:t[2],glow:t[1]+'35'}).forEach(([k,v])=>document.documentElement.style.setProperty('--'+k,v));
+const hero=`linear-gradient(125deg,${t[1]}35,${p.panel} 58%,${t[2]}20)`,surface=`linear-gradient(155deg,${p.panel2},${p.panel})`,player=`linear-gradient(110deg,${p.panel2}f2,${p.panel}f2)`;
+document.documentElement.style.setProperty('--hero-grad',hero);document.documentElement.style.setProperty('--surface-grad',surface);document.documentElement.style.setProperty('--player-grad',player);
+document.documentElement.dataset.theme=themes[i][0];localStorage.setItem('fm_theme',String(i));renderThemes()}
 applyLanguage();renderMoods();renderThemes();setTheme(Number(localStorage.getItem('fm_theme')??0));
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW registration failed',err)));
